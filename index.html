@@ -1,0 +1,1786 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f5f7">
+<title>Google Account Inspector</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f5f5f7;
+  --nav-bg:#fffffffa;
+  --panel:#ffffffeb;
+  --card:#fff;
+  --subtle:#f4f4f6;
+  --ink:#1d1d1f;
+  --muted:#86868b;
+  --line:#e5e5ea;
+  --blue:#0071e3;
+  --green:#248a50;
+  --shadow:0 12px 36px #00000008;
+  --border:#fff;
+  --scroll-p:0;
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  --ease-out:cubic-bezier(.22,1,.36,1);
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111113;
+  --nav-bg:#18181afa;
+  --panel:#1c1c1eeb;
+  --card:#262629;
+  --subtle:#222225;
+  --ink:#f5f5f7;
+  --muted:#98989d;
+  --line:#323236;
+  --blue:#2997ff;
+  --green:#32d74b;
+  --shadow:0 12px 36px #00000040;
+  --border:#2c2c2e;
+}
+*{
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  transition:background .35s var(--ease-out),color .25s var(--ease-out);
+  overflow-x:hidden;
+}
+
+button,a,.drop,.icon-btn,.menu-row,.lang-option,.link-btn{
+  -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+  outline:none;
+}
+button:focus-visible,a:focus-visible{
+  box-shadow:0 0 0 2px var(--blue);
+}
+
+.ambient-bg{
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    radial-gradient(90% 60% at 50% calc(-10% + 26% * var(--scroll-p)), rgba(0,113,227,calc(.10 * (1 - var(--scroll-p)))), transparent 70%),
+    radial-gradient(85% 65% at 50% calc(110% - 24% * var(--scroll-p)), rgba(94,92,230,calc(.03 + .11 * var(--scroll-p))), transparent 72%);
+  will-change:background;
+}
+:root[data-theme="dark"] .ambient-bg{
+  background:
+    radial-gradient(90% 60% at 50% calc(-10% + 26% * var(--scroll-p)), rgba(41,151,255,calc(.15 * (1 - var(--scroll-p)))), transparent 70%),
+    radial-gradient(85% 65% at 50% calc(110% - 24% * var(--scroll-p)), rgba(125,122,255,calc(.05 + .14 * var(--scroll-p))), transparent 72%);
+}
+
+@keyframes fadeIn{
+  from{opacity:0}
+  to{opacity:1}
+}
+.fade-enter{
+  opacity:0;
+  animation:fadeIn .45s var(--ease-out) forwards;
+}
+
+.reveal{
+  opacity:0;
+  transform:translateY(12px);
+  transition:opacity .55s var(--ease-out),transform .6s var(--spring);
+}
+.reveal.in-view{
+  opacity:1;
+  transform:translateY(0);
+}
+
+.navbar{
+  position:sticky;
+  top:0;
+  z-index:100;
+  background:var(--nav-bg);
+  border-bottom:1px solid var(--line);
+  backdrop-filter:blur(16px);
+  transition:background .3s,border-color .3s;
+}
+.navbar-inner{
+  width:100%;
+  max-width:720px;
+  height:56px;
+  margin:0 auto;
+  padding:0 18px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:16px;
+  font-weight:650;
+  color:var(--ink);
+  text-decoration:none;
+}
+.logo{
+  width:28px;
+  height:28px;
+  border-radius:8px;
+  background:#1d1d1f;
+  color:#fff;
+  display:grid;
+  place-items:center;
+  font-size:14px;
+  font-weight:700;
+  transition:transform .4s var(--spring);
+}
+.brand:hover .logo{transform:scale(1.06)}
+:root[data-theme="dark"] .logo{background:#f5f5f7;color:#111113}
+
+.nav-actions{
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+.icon-btn{
+  width:38px;
+  height:38px;
+  border:0;
+  border-radius:10px;
+  background:transparent;
+  color:var(--muted);
+  display:grid;
+  place-items:center;
+  cursor:pointer;
+  transition:background .2s,color .2s,transform .4s var(--spring);
+}
+.icon-btn:hover{background:var(--subtle);color:var(--ink)}
+.icon-btn:active{transform:scale(.9)}
+
+.fullscreen-menu{
+  position:fixed;
+  inset:0;
+  z-index:110;
+  background:var(--bg);
+  display:none;
+  opacity:0;
+  flex-direction:column;
+  overflow-y:auto;
+  transition:opacity .26s var(--ease-out),background .3s;
+}
+.fullscreen-menu.open{
+  display:flex;
+}
+.fullscreen-menu.visible{
+  opacity:1;
+}
+.menu-header{
+  position:sticky;
+  top:0;
+  z-index:2;
+  background:var(--nav-bg);
+  border-bottom:1px solid var(--line);
+  flex-shrink:0;
+}
+.menu-list{
+  width:100%;
+  max-width:720px;
+  margin:0 auto;
+  padding:4px 0 calc(36px + env(safe-area-inset-bottom));
+  flex:1;
+}
+.menu-row{
+  width:100%;
+  min-height:54px;
+  padding:14px 20px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:transparent;
+  border:0;
+  border-bottom:1px solid var(--line);
+  font-size:15px;
+  color:var(--ink);
+  text-decoration:none;
+  font-family:inherit;
+  cursor:pointer;
+  text-align:left;
+  transition:background .15s;
+}
+.menu-row:hover{background:var(--subtle)}
+.menu-row-right{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:13px;
+  color:var(--muted);
+}
+.ext-icon{
+  flex-shrink:0;
+  transition:transform .38s var(--spring);
+}
+.link-btn:hover .ext-icon,
+.menu-row:hover .ext-icon{
+  transform:translate(1.5px,-1.5px);
+}
+.chevron{
+  transition:transform .38s var(--spring);
+}
+.chevron.up{
+  transform:rotate(180deg);
+}
+
+.lang-group-wrap{
+  padding:10px 18px 18px;
+  border-bottom:1px solid var(--line);
+  display:none;
+  opacity:0;
+  transform:translateY(-4px);
+  transition:opacity .22s var(--ease-out),transform .35s var(--spring);
+}
+.lang-group-wrap.open{
+  display:block;
+}
+.lang-group-wrap.visible{
+  opacity:1;
+  transform:translateY(0);
+}
+.lang-box{
+  background:var(--subtle);
+  border:1px solid var(--line);
+  border-radius:16px;
+  padding:6px;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.lang-option{
+  width:100%;
+  min-height:46px;
+  padding:0 14px;
+  border:0;
+  border-radius:11px;
+  background:transparent;
+  color:var(--ink);
+  font-size:14px;
+  font-family:inherit;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  cursor:pointer;
+  transition:background .2s,color .2s,transform .35s var(--spring);
+}
+.lang-option:active{transform:scale(.98)}
+.lang-option.active{
+  background:var(--card);
+  color:var(--blue);
+  font-weight:580;
+  box-shadow:0 1px 4px rgba(0,0,0,.05);
+}
+.lang-check{
+  opacity:0;
+  color:var(--blue);
+  transform:scale(.6);
+  transition:opacity .2s,transform .35s var(--spring);
+}
+.lang-option.active .lang-check{
+  opacity:1;
+  transform:scale(1);
+}
+
+.wrap{
+  width:min(640px,calc(100% - 32px));
+  margin:auto;
+  padding:20px 0 calc(28px + env(safe-area-inset-bottom));
+}
+
+.panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:16px;
+  box-shadow:var(--shadow);
+  backdrop-filter:blur(16px);
+  transform:translateY(calc(var(--scroll-p) * -4px));
+  transition:background .3s,border-color .3s,box-shadow .3s;
+  will-change:transform;
+}
+.guide-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  background:var(--subtle);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:12px 14px;
+  margin-bottom:12px;
+  opacity:calc(1 - var(--scroll-p) * 0.14);
+}
+.guide-info{min-width:0}
+.guide-title{font-size:13px;font-weight:650;margin:0 0 3px;display:flex;align-items:center;gap:6px}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#0071e31a;color:var(--blue);font-size:11px;font-weight:700;flex-shrink:0}
+.guide-desc{font-size:12px;color:var(--muted);margin:0;line-height:1.45}
+.link-btn{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;background:var(--card);color:var(--blue);border:1px solid var(--line);border-radius:99px;padding:0 16px;font-size:12px;font-weight:600;text-decoration:none;transition:border-color .2s,transform .4s var(--spring);white-space:nowrap}
+.link-btn:hover{border-color:var(--blue);transform:translateY(-1px)}
+.link-btn:active{transform:scale(.96)}
+
+.drop{min-height:164px;border:1.5px dashed #c7c7cc;border-radius:15px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px;background:var(--subtle);transition:border-color .2s,background .2s,transform .45s var(--spring);cursor:pointer}
+:root[data-theme="dark"] .drop{border-color:#44444a}
+.drop.drag{border-color:var(--blue);background:#0071e312;transform:scale(1.01)}
+.upicon{
+  width:42px;
+  height:42px;
+  border-radius:12px;
+  background:#0071e31a;
+  color:var(--blue);
+  display:grid;
+  place-items:center;
+  margin-bottom:10px;
+  transform:translateY(calc(var(--scroll-p) * -3px));
+  transition:transform .45s var(--spring);
+}
+.drop:hover .upicon{transform:translateY(-4px) scale(1.05)}
+.drop h2{font-size:15px;margin:0 0 4px;font-weight:650;display:flex;align-items:center;gap:6px}
+.drop p{font-size:12px;color:var(--muted);margin:0 0 14px}
+
+.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:40px;
+  border:0;
+  border-radius:99px;
+  padding:0 22px;
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+  transition:filter .15s,background .2s,transform .4s var(--spring);
+}
+.btn:hover{filter:brightness(.97);transform:translateY(-1px)}
+.btn:active{transform:scale(.96)}
+.primary{background:var(--blue);color:#fff}
+.secondary{background:var(--line);color:var(--ink)}
+input[type=file]{display:none}
+
+.progress{
+  display:none;
+  opacity:0;
+  margin-top:12px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:11px 13px;
+  background:var(--card);
+  transition:opacity .28s var(--ease-out);
+}
+.progress.show{display:block;opacity:1}
+.progress.hiding{opacity:0}
+.phead{display:flex;justify-content:space-between;font-size:12px;margin-bottom:7px}
+.phead span:last-child{color:var(--muted)}
+.track{height:4px;background:var(--line);border-radius:9px;overflow:hidden}
+.bar{height:100%;width:0;background:var(--blue);transition:width .25s var(--ease-out)}
+
+.error{
+  display:none;
+  opacity:0;
+  margin-top:12px;
+  padding:11px 13px;
+  background:#ff3b3018;
+  color:#d93025;
+  border-radius:12px;
+  font-size:12px;
+  line-height:1.6;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  transition:opacity .28s var(--ease-out);
+}
+.error.show{display:block;opacity:1}
+
+.report{
+  display:none;
+  opacity:0;
+  transform:translateY(8px) scale(.985);
+  margin-top:14px;
+  transition:opacity .38s var(--ease-out),transform .5s var(--spring);
+}
+.report.show{display:block}
+.report.visible{opacity:1;transform:translateY(0) scale(1)}
+.datebox{background:#0071e310;border:1px solid #0071e326;border-radius:15px;padding:16px 18px;margin-bottom:8px;transition:transform .45s var(--spring)}
+.datebox:hover{transform:scale(1.006)}
+.label{font-size:12px;color:var(--muted)}
+.date{font-size:clamp(22px,5vw,30px);font-weight:720;letter-spacing:-.8px;margin:5px 0 3px;overflow-wrap:anywhere}
+.sub{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+
+/* 紧凑附加信息标签组 */
+.extra-chips{
+  display:none;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:11px;
+  padding-top:10px;
+  border-top:1px solid #0071e31f;
+}
+.extra-chips.show{display:flex}
+.chip{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:4px 9px;
+  font-size:11px;
+  line-height:1.35;
+  max-width:100%;
+  transition:transform .4s var(--spring);
+}
+.chip:hover{transform:translateY(-1px)}
+.chip-k{color:var(--muted);flex-shrink:0}
+.chip-flag{font-size:13px;line-height:1;flex-shrink:0}
+.chip-v{color:var(--ink);font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 13px;min-width:0;transition:transform .45s var(--spring),border-color .2s}
+.stat:hover{transform:translateY(-2px);border-color:#0071e344}
+.stat .label{font-size:11px;color:var(--muted);margin-bottom:4px}
+.stat .value{font-size:17px;font-weight:680;letter-spacing:-.3px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+
+/* 对称规整的操作按钮网格 */
+.report-actions{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:8px;
+  margin-top:12px;
+}
+.report-actions .btn{
+  width:100%;
+  min-height:40px;
+  padding:0 14px;
+  font-size:13px;
+  border-radius:12px;
+}
+.report-actions .btn-clear{
+  grid-column:span 2;
+  background:transparent;
+  border:1px solid var(--line);
+  color:var(--muted);
+}
+.report-actions .btn-clear:hover{
+  background:var(--subtle);
+  color:var(--ink);
+}
+
+@media(max-width:540px){
+  .wrap{padding-top:16px}
+  .panel{padding:14px}
+  .guide-bar{flex-direction:column;align-items:stretch;gap:10px}
+  .link-btn{width:100%}
+  .stats{grid-template-columns:1fr 1fr}
+  .stat:last-child{grid-column:span 2}
+}
+@media print{
+  body{background:#fff}.wrap{width:100%;padding:0}
+  .ambient-bg,.navbar,.fullscreen-menu,.guide-bar,.drop,.progress,.error,.report-actions{display:none!important}
+  .panel{border:0;box-shadow:none;padding:0;transform:none!important}.report{display:block!important;opacity:1!important;transform:none!important}
+}
+</style>
+</head>
+<body>
+<div class="ambient-bg" aria-hidden="true"></div>
+
+<header class="navbar">
+  <div class="navbar-inner">
+    <a class="brand" href="#top" id="brandHome">
+      <div class="logo">G</div>
+      <span>Account Inspector</span>
+    </a>
+    <div class="nav-actions">
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="切换主题">
+        <svg class="theme-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="menuBtn" aria-label="菜单" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<nav class="fullscreen-menu" id="fullscreenMenu" aria-hidden="true">
+  <div class="menu-header">
+    <div class="navbar-inner">
+      <div class="brand">
+        <div class="logo">G</div>
+        <span>Account Inspector</span>
+      </div>
+      <div class="nav-actions">
+        <button type="button" class="icon-btn" id="themeBtnMenu" aria-label="切换主题">
+          <svg class="theme-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="closeMenuBtn" aria-label="关闭菜单">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="menu-list">
+    <button type="button" class="menu-row" id="navHome">
+      <span data-i18n="navHome">首页</span>
+    </button>
+
+    <a class="menu-row" href="https://takeout.google.com/settings/takeout/custom/google_account" target="_blank" rel="noopener noreferrer">
+      <span data-i18n="navTakeout">前往 Google Takeout 导出</span>
+      <span class="menu-row-right">
+        <svg class="ext-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>
+      </span>
+    </a>
+
+    <button type="button" class="menu-row" id="langRow" aria-expanded="true">
+      <span data-i18n="navLang">语言</span>
+      <span class="menu-row-right">
+        <span id="currentLangLabel">简体中文</span>
+        <svg class="chevron up" id="langChevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </span>
+    </button>
+
+    <div class="lang-group-wrap open visible" id="langGroup">
+      <div class="lang-box" role="radiogroup" aria-label="Language">
+        <button type="button" class="lang-option active" data-lang="zh-CN" role="radio" aria-checked="true">
+          <span>简体中文</span>
+          <svg class="lang-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </button>
+        <button type="button" class="lang-option" data-lang="en" role="radio" aria-checked="false">
+          <span>English</span>
+          <svg class="lang-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </button>
+        <button type="button" class="lang-option" data-lang="ja" role="radio" aria-checked="false">
+          <span>日本語</span>
+          <svg class="lang-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap" id="top">
+  <section class="panel fade-enter">
+    <div class="guide-bar reveal in-view">
+      <div class="guide-info">
+        <div class="guide-title"><span class="badge">1</span><span data-i18n="step1Title">从 Google Takeout 获取数据</span></div>
+        <p class="guide-desc" data-i18n="step1Desc">已预选「Google 账号」，打开后点「下一步 &gt; 创建导出任务」并下载 ZIP</p>
+      </div>
+      <a class="link-btn" href="https://takeout.google.com/settings/takeout/custom/google_account" target="_blank" rel="noopener noreferrer">
+        <span data-i18n="goExport">前往导出</span>
+        <svg class="ext-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>
+      </a>
+    </div>
+
+    <div class="drop reveal in-view" id="drop">
+      <div class="upicon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3"/></svg>
+      </div>
+      <h2><span class="badge">2</span><span data-i18n="step2Title">导入 Takeout ZIP 压缩包</span></h2>
+      <p data-i18n="step2Desc">拖放文件至此，或点击按钮选择（亦兼容解压后的 HTML）</p>
+      <button type="button" class="btn primary" id="chooseAny" data-i18n="chooseFile">选择文件</button>
+      <input id="anyFile" type="file">
+    </div>
+
+    <div class="progress" id="progress">
+      <div class="phead"><span id="progressText">正在处理…</span><span id="progressPct">0%</span></div>
+      <div class="track"><div class="bar" id="bar"></div></div>
+    </div>
+
+    <div class="error" id="error" role="alert"></div>
+
+    <section class="report" id="report" aria-live="polite">
+      <div class="datebox reveal">
+        <div class="label" data-i18n="createdLabel">账号创建时间</div>
+        <div class="date" id="date">—</div>
+        <div class="sub" id="raw">—</div>
+        <div class="extra-chips" id="extraChips"></div>
+      </div>
+
+      <div class="stats">
+        <div class="stat reveal"><div class="label" data-i18n="ageLabel">使用年限</div><div class="value" id="age">—</div></div>
+        <div class="stat reveal"><div class="label" data-i18n="daysLabel">累计天数</div><div class="value" id="days">—</div></div>
+        <div class="stat reveal"><div class="label" data-i18n="anniLabel">下次周年</div><div class="value" id="anniversary">—</div></div>
+      </div>
+
+      <div class="report-actions reveal">
+        <button type="button" class="btn primary" id="downloadReport" data-i18n="exportHtml">导出 HTML</button>
+        <button type="button" class="btn secondary" id="print" data-i18n="savePdf">保存 PDF</button>
+        <button type="button" class="btn secondary" id="copy" data-i18n="copy">复制内容</button>
+        <button type="button" class="btn secondary" id="json" data-i18n="exportJson">导出 JSON</button>
+        <button type="button" class="btn btn-clear" id="reset" data-i18n="clear">清除结果</button>
+      </div>
+    </section>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let record=null,importInfo={mode:'HTML',entries:1,path:''},hideTimer=null,countRafs=[],scrollTicking=false,currentLang='zh-CN';
+const MAX_ZIP=1024*1024*1024,MAX_ENTRY=64*1024*1024;
+
+/* 多语言字典 */
+const I18N={
+  'zh-CN':{
+    langName:'简体中文',
+    navHome:'首页',
+    navTakeout:'前往 Google Takeout 导出',
+    navLang:'语言',
+    step1Title:'从 Google Takeout 获取数据',
+    step1Desc:'已预选「Google 账号」，打开后点「下一步 > 创建导出任务」并下载 ZIP',
+    goExport:'前往导出',
+    step2Title:'导入 Takeout ZIP 压缩包',
+    step2Desc:'拖放文件至此，或点击按钮选择（亦兼容解压后的 HTML）',
+    chooseFile:'选择文件',
+    createdLabel:'账号创建时间',
+    ageLabel:'使用年限',
+    daysLabel:'累计天数',
+    anniLabel:'下次周年',
+    chipCountry:'注册国家/地区',
+    chipIp:'注册 IP',
+    chipEmail:'绑定邮箱',
+    chipPhone:'绑定手机',
+    exportHtml:'导出 HTML',
+    savePdf:'保存 PDF',
+    copy:'复制内容',
+    copied:'已复制',
+    exportJson:'导出 JSON',
+    clear:'清除结果',
+    rawPrefix:'原始值：',
+    today:'今天',
+    daysLater:n=>`${n} 天后`,
+    daysUnit:n=>`${n.toLocaleString('zh-CN')} 天`,
+    ageFmt:(y,m,d)=>`${y}年 ${m}个月 ${d}天`,
+    reading:'读取文件…',
+    searching:'检索账号文件…',
+    parsing:'解析中…',
+    parsingTime:'解析时间…',
+    done:'完成',
+    errEmpty:'文件为空，请确认是否已完整下载。',
+    errTooLarge:'文件超过 1 GB 限制。',
+    errNotFound:'未在文件中找到账号创建时间字段（如 Created on 或 创建时间）。',
+    errFailed:'解析失败，请确认文件完整。',
+    errNoHtml:'压缩包内未找到任何 HTML 文件。',
+    errNoDateInZip:'已扫描压缩包内所有 HTML 文件，但未找到账号创建时间。',
+    errCopy:'剪贴板不可用，请使用导出功能。'
+  },
+  'en':{
+    langName:'English',
+    navHome:'Home',
+    navTakeout:'Export via Google Takeout',
+    navLang:'Language',
+    step1Title:'Get Data from Google Takeout',
+    step1Desc:'"Google Account" is preselected. Click "Next step > Create export" and download ZIP',
+    goExport:'Export',
+    step2Title:'Import Takeout ZIP Archive',
+    step2Desc:'Drag & drop a file here, or click to select (HTML also supported)',
+    chooseFile:'Choose File',
+    createdLabel:'Account Created On',
+    ageLabel:'Account Age',
+    daysLabel:'Total Days',
+    anniLabel:'Next Anniversary',
+    chipCountry:'Country / Region',
+    chipIp:'Signup IP',
+    chipEmail:'Recovery Email',
+    chipPhone:'Phone',
+    exportHtml:'Export HTML',
+    savePdf:'Save PDF',
+    copy:'Copy Text',
+    copied:'Copied',
+    exportJson:'Export JSON',
+    clear:'Clear',
+    rawPrefix:'Raw: ',
+    today:'Today',
+    daysLater:n=>`In ${n} day${n===1?'':'s'}`,
+    daysUnit:n=>`${n.toLocaleString('en-US')} days`,
+    ageFmt:(y,m,d)=>`${y}y ${m}m ${d}d`,
+    reading:'Reading file…',
+    searching:'Scanning archive…',
+    parsing:'Parsing…',
+    parsingTime:'Parsing date…',
+    done:'Done',
+    errEmpty:'File is empty. Please ensure the download completed.',
+    errTooLarge:'File exceeds the 1 GB limit.',
+    errNotFound:'Could not find an account creation date field (e.g. Created on).',
+    errFailed:'Failed to parse file. Please check file integrity.',
+    errNoHtml:'No HTML files found inside the ZIP archive.',
+    errNoDateInZip:'Scanned all HTML files in the ZIP, but no creation date was found.',
+    errCopy:'Clipboard unavailable. Please use the export button.'
+  },
+  'ja':{
+    langName:'日本語',
+    navHome:'ホーム',
+    navTakeout:'Google Takeout でエクスポート',
+    navLang:'言語',
+    step1Title:'Google Takeout からデータを取得',
+    step1Desc:'「Google アカウント」が選択済みです。「次のステップ > エクスポートを作成」から ZIP を保存',
+    goExport:'取得へ',
+    step2Title:'Takeout ZIP アーカイブをインポート',
+    step2Desc:'ここにファイルをドロップ、またはボタンから選択（HTML も対応）',
+    chooseFile:'ファイルを選択',
+    createdLabel:'アカウント作成日時',
+    ageLabel:'利用期間',
+    daysLabel:'累計日数',
+    anniLabel:'次の記念日',
+    chipCountry:'登録国 / 地域',
+    chipIp:'登録 IP',
+    chipEmail:'再設定用メール',
+    chipPhone:'電話番号',
+    exportHtml:'HTML 出力',
+    savePdf:'PDF 保存',
+    copy:'コピー',
+    copied:'コピー済み',
+    exportJson:'JSON 出力',
+    clear:'クリア',
+    rawPrefix:'元の値：',
+    today:'今日',
+    daysLater:n=>`あと ${n} 日`,
+    daysUnit:n=>`${n.toLocaleString('ja-JP')} 日`,
+    ageFmt:(y,m,d)=>`${y}年 ${m}ヶ月 ${d}日`,
+    reading:'ファイルを読み込み中…',
+    searching:'アーカイブを検索中…',
+    parsing:'解析中…',
+    parsingTime:'日時を解析中…',
+    done:'完了',
+    errEmpty:'ファイルが空です。ダウンロードが完了しているか確認してください。',
+    errTooLarge:'ファイルサイズが 1 GB の上限を超えています。',
+    errNotFound:'アカウント作成日時のフィールド（Created on / 作成日時など）が見つかりません。',
+    errFailed:'解析に失敗しました。ファイルが破損していないか確認してください。',
+    errNoHtml:'ZIP アーカイブ内に HTML ファイルが見つかりません。',
+    errNoDateInZip:'ZIP 内の全 HTML ファイルを検索しましたが、作成日時が見つかりませんでした。',
+    errCopy:'クリップボードを使用できません。出力機能をご利用ください。'
+  }
+};
+
+function t(key){
+  return (I18N[currentLang]&&I18N[currentLang][key])||I18N['zh-CN'][key]||key;
+}
+
+function detectSystemLang(){
+  const list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||'zh-CN'];
+  for(const raw of list){
+    const code=String(raw||'').toLowerCase();
+    if(code.startsWith('zh'))return 'zh-CN';
+    if(code.startsWith('ja'))return 'ja';
+    if(code.startsWith('en'))return 'en';
+  }
+  return 'en';
+}
+
+function applyLang(lang,persist=false){
+  if(!I18N[lang])lang='zh-CN';
+  currentLang=lang;
+  document.documentElement.lang=lang;
+  $('currentLangLabel').textContent=t('langName');
+
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k=el.getAttribute('data-i18n');
+    el.textContent=t(k);
+  });
+
+  document.querySelectorAll('.lang-option').forEach(btn=>{
+    const active=btn.dataset.lang===lang;
+    btn.classList.toggle('active',active);
+    btn.setAttribute('aria-checked',String(active));
+  });
+
+  if(record){
+    record.display=formatDate(new Date(record.createdAt));
+    renderReport(false);
+  }
+  if(persist){
+    try{localStorage.setItem('gai_lang',lang)}catch{}
+  }
+}
+
+/* 全屏菜单与语言折叠控制 */
+let menuOpen=false,langOpen=true;
+function setMenuOpen(open){
+  menuOpen=open;
+  const el=$('fullscreenMenu');
+  $('menuBtn').setAttribute('aria-expanded',String(open));
+  if(open){
+    el.classList.add('open');
+    el.setAttribute('aria-hidden','false');
+    document.body.style.overflow='hidden';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('visible')));
+  }else{
+    el.classList.remove('visible');
+    el.setAttribute('aria-hidden','true');
+    document.body.style.overflow='';
+    setTimeout(()=>{if(!menuOpen)el.classList.remove('open')},260);
+  }
+}
+$('menuBtn').onclick=()=>setMenuOpen(true);
+$('closeMenuBtn').onclick=()=>setMenuOpen(false);
+$('navHome').onclick=()=>{setMenuOpen(false);window.scrollTo({top:0,behavior:'smooth'})};
+$('brandHome').onclick=e=>{e.preventDefault();setMenuOpen(false);window.scrollTo({top:0,behavior:'smooth'})};
+
+$('langRow').onclick=()=>{
+  langOpen=!langOpen;
+  $('langRow').setAttribute('aria-expanded',String(langOpen));
+  $('langChevron').classList.toggle('up',langOpen);
+  const wrap=$('langGroup');
+  if(langOpen){
+    wrap.classList.add('open');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>wrap.classList.add('visible')));
+  }else{
+    wrap.classList.remove('visible');
+    setTimeout(()=>{if(!langOpen)wrap.classList.remove('open')},220);
+  }
+};
+
+document.querySelectorAll('.lang-option').forEach(btn=>{
+  btn.onclick=()=>{
+    applyLang(btn.dataset.lang,true);
+    setTimeout(()=>setMenuOpen(false),180);
+  };
+});
+
+/* 主题切换 */
+const sunSvg='<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+const moonSvg='<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+
+function applyTheme(dark,persist=false){
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  document.querySelectorAll('.theme-svg').forEach(svg=>{svg.innerHTML=dark?moonSvg:sunSvg});
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.content=dark?'#111113':'#f5f5f7';
+  if(persist){
+    try{localStorage.setItem('gai_theme',dark?'dark':'light')}catch{}
+  }
+}
+const toggleTheme=()=>applyTheme(document.documentElement.dataset.theme!=='dark',true);
+$('themeBtn').onclick=toggleTheme;
+$('themeBtnMenu').onclick=toggleTheme;
+
+const colorSchemeQuery=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+if(colorSchemeQuery){
+  const handleSystemTheme=e=>{
+    let savedTheme=null;
+    try{savedTheme=localStorage.getItem('gai_theme')}catch{}
+    if(!savedTheme)applyTheme(e.matches,false);
+  };
+  if(colorSchemeQuery.addEventListener)colorSchemeQuery.addEventListener('change',handleSystemTheme);
+  else if(colorSchemeQuery.addListener)colorSchemeQuery.addListener(handleSystemTheme);
+}
+
+try{
+  const savedTheme=localStorage.getItem('gai_theme');
+  if(savedTheme==='dark'||savedTheme==='light')applyTheme(savedTheme==='dark',false);
+  else if(colorSchemeQuery)applyTheme(colorSchemeQuery.matches,false);
+
+  const savedLang=localStorage.getItem('gai_lang');
+  if(savedLang&&I18N[savedLang])applyLang(savedLang,false);
+  else applyLang(detectSystemLang(),false);
+}catch{
+  if(colorSchemeQuery)applyTheme(colorSchemeQuery.matches,false);
+  applyLang(detectSystemLang(),false);
+}
+
+/* 滚动驱动背景过渡动画 */
+function syncScrollLinked(){
+  scrollTicking=false;
+  const max=document.documentElement.scrollHeight-window.innerHeight;
+  const p=max>8?Math.min(1,Math.max(0,window.scrollY/max)):0;
+  document.documentElement.style.setProperty('--scroll-p',p.toFixed(4));
+}
+function onScroll(){
+  if(!scrollTicking){
+    scrollTicking=true;
+    requestAnimationFrame(syncScrollLinked);
+  }
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+window.addEventListener('resize',onScroll,{passive:true});
+if('ResizeObserver'in window){
+  new ResizeObserver(onScroll).observe(document.body);
+}
+syncScrollLinked();
+
+const io=('IntersectionObserver'in window)?new IntersectionObserver(entries=>{
+  for(const en of entries){
+    if(en.isIntersecting)en.target.classList.add('in-view');
+  }
+},{threshold:0.08}):null;
+
+function observeReveals(root=document){
+  root.querySelectorAll('.reveal').forEach((el,idx)=>{
+    el.style.transitionDelay=(idx*45)+'ms';
+    if(io)io.observe(el);
+    else el.classList.add('in-view');
+  });
+}
+observeReveals();
+
+/* 渐入渐出状态条与报告区 */
+function setProgress(label,n){
+  clearTimeout(hideTimer);
+  const p=$('progress');
+  p.classList.remove('hiding');
+  p.classList.add('show');
+  $('progressText').textContent=label;
+  $('progressPct').textContent=n+'%';
+  $('bar').style.width=n+'%';
+  syncScrollLinked();
+}
+function hideProgress(){
+  const p=$('progress');
+  p.classList.add('hiding');
+  hideTimer=setTimeout(()=>{p.classList.remove('show','hiding');syncScrollLinked()},280);
+}
+function showError(message){
+  hideReport();
+  $('error').textContent=message;
+  $('error').classList.add('show');
+  syncScrollLinked();
+}
+function clearError(){
+  $('error').classList.remove('show');
+  $('error').textContent='';
+}
+function hideReport(){
+  const r=$('report');
+  r.classList.remove('visible');
+  setTimeout(()=>{if(!r.classList.contains('visible')){r.classList.remove('show');syncScrollLinked()}},320);
+}
+
+function triggerInput(el){el.value='';el.click()}
+$('chooseAny').onclick=e=>{e.stopPropagation();triggerInput($('anyFile'))};
+$('drop').onclick=e=>{if(!e.target.closest('button'))triggerInput($('anyFile'))};
+$('anyFile').onchange=e=>handleFile(e.target.files&&e.target.files[0]);
+
+for(const ev of ['dragenter','dragover']){
+  $('drop').addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();$('drop').classList.add('drag')});
+}
+for(const ev of ['dragleave','drop']){
+  $('drop').addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();$('drop').classList.remove('drag')});
+}
+$('drop').addEventListener('drop',e=>{
+  const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+  if(f)handleFile(f);
+});
+
+async function isZipHeader(file){
+  if(file.size<4)return false;
+  const u=new Uint8Array(await file.slice(0,4).arrayBuffer());
+  return u[0]===0x50&&u[1]===0x4b&&((u[2]===0x03&&u[3]===0x04)||(u[2]===0x05&&u[3]===0x06)||(u[2]===0x07&&u[3]===0x08));
+}
+
+async function handleFile(file){
+  if(!file)return;
+  clearError();
+  $('report').classList.remove('show','visible');
+  try{
+    if(file.size===0)throw Error(t('errEmpty'));
+    if(file.size>MAX_ZIP)throw Error(t('errTooLarge'));
+    setProgress(t('reading'),10);
+
+    const looksZip=/\.zip$/i.test(file.name)||/zip/i.test(file.type)||(await isZipHeader(file));
+    let found=null;
+
+    if(looksZip){
+      const out=await extractTakeout(file);
+      found=out.found;
+      importInfo={mode:'ZIP',entries:out.entries,path:out.path};
+    }else{
+      const raw=new Uint8Array(await file.arrayBuffer());
+      const html=decodeHtml(raw);
+      importInfo={mode:'HTML',entries:1,path:file.name};
+      setProgress(t('parsingTime'),80);
+      found=parseSubscriberInfo(html);
+    }
+
+    if(!found)throw Error(t('errNotFound'));
+
+    record={
+      createdAt:found.date.toISOString(),
+      display:formatDate(found.date),
+      original:found.original,
+      extras:found.extras||{},
+      source:file.name,
+      parsedAt:new Date().toISOString()
+    };
+    renderReport(true);
+    setProgress(t('done'),100);
+    setTimeout(hideProgress,550);
+  }catch(e){
+    hideProgress();
+    showError(e.message||t('errFailed'));
+  }
+}
+
+function normalizePath(path){
+  return String(path||'').replace(/\\/g,'/').replace(/^\.\//,'').replace(/\/{2,}/g,'/').normalize('NFKC');
+}
+function decodeZipName(raw,flags){
+  if(flags&0x800)return new TextDecoder('utf-8',{fatal:false}).decode(raw);
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(raw)}catch{return decodeCP437(raw)}
+}
+function decodeCP437(bytes){
+  const high='ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
+  let out='';
+  for(const b of bytes)out+=b<128?String.fromCharCode(b):high[b-128]||'';
+  return out;
+}
+function findEOCD(bytes,view){
+  const min=Math.max(0,bytes.length-65557);
+  for(let p=bytes.length-22;p>=min;p--){
+    if(view.getUint32(p,true)===0x06054b50){
+      const comment=view.getUint16(p+20,true);
+      if(p+22+comment<=bytes.length)return p;
+    }
+  }
+  throw Error('ZIP 目录损坏或不完整。');
+}
+function parseZipDirectory(buffer){
+  const bytes=new Uint8Array(buffer),v=new DataView(buffer),eocd=findEOCD(bytes,v);
+  if(v.getUint16(eocd+4,true)!==0||v.getUint16(eocd+6,true)!==0)throw Error('不支持分卷 ZIP。');
+  let count=v.getUint16(eocd+10,true),cdSize=v.getUint32(eocd+12,true),cdOffset=v.getUint32(eocd+16,true);
+  if(count===0xffff||cdSize===0xffffffff||cdOffset===0xffffffff){
+    const locator=eocd-20;
+    if(locator<0||v.getUint32(locator,true)!==0x07064b50)throw Error('ZIP64 定位信息缺失。');
+    if(v.getUint32(locator+4,true)!==0)throw Error('不支持分卷 ZIP64。');
+    const z=Number(readU64(v,locator+8));
+    if(!Number.isSafeInteger(z)||z+56>bytes.length||v.getUint32(z,true)!==0x06064b50)throw Error('ZIP64 目录损坏。');
+    count=readU64(v,z+32);cdSize=readU64(v,z+40);cdOffset=readU64(v,z+48);
+  }
+  if(count>200000||cdOffset+cdSize>bytes.length)throw Error('ZIP 目录异常。');
+  let p=cdOffset;
+  const entries=[];
+  for(let i=0;i<count;i++){
+    if(p+46>bytes.length||v.getUint32(p,true)!==0x02014b50)throw Error('ZIP 条目损坏。');
+    const flags=v.getUint16(p+8,true),method=v.getUint16(p+10,true),crc=v.getUint32(p+16,true);
+    let compressedSize=v.getUint32(p+20,true),uncompressedSize=v.getUint32(p+24,true);
+    const nl=v.getUint16(p+28,true),el=v.getUint16(p+30,true),cl=v.getUint16(p+32,true);
+    let localOffset=v.getUint32(p+42,true);
+    const path=decodeZipName(bytes.slice(p+46,p+46+nl),flags);
+    let ep=p+46+nl,extraEnd=ep+el;
+    while(ep+4<=extraEnd){
+      const id=v.getUint16(ep,true),len=v.getUint16(ep+2,true),start=ep+4;
+      if(id===0x0001){
+        let q=start;
+        if(uncompressedSize===0xffffffff){uncompressedSize=readU64(v,q);q+=8}
+        if(compressedSize===0xffffffff){compressedSize=readU64(v,q);q+=8}
+        if(localOffset===0xffffffff){localOffset=readU64(v,q);q+=8}
+      }
+      ep=start+len;
+    }
+    entries.push({path,normalized:normalizePath(path),flags,method,crc,compressedSize,uncompressedSize,localOffset,isDirectory:/[\\/]$/.test(path)});
+    p+=46+nl+el+cl;
+  }
+  return{bytes,view:v,entries};
+}
+function readU64(view,offset){
+  return view.getUint32(offset+4,true)*4294967296+view.getUint32(offset,true);
+}
+
+function rankEntry(e){
+  if(e.isDirectory)return -1;
+  const base=e.normalized.split('/').pop().toLocaleLowerCase();
+  if(!/\.html?$/i.test(base))return -1;
+  let score=10;
+  if(/subscriberinfo|订阅者信息|注册信息|账号信息|account/i.test(base))score+=100;
+  if(/(^|\/)takeout\//i.test(e.normalized))score+=25;
+  return score;
+}
+
+async function extractTakeout(file){
+  if(!('DecompressionStream'in window))throw Error('当前浏览器不支持内置解压，请使用新版 Chrome、Edge 或 Safari。');
+  const zip=parseZipDirectory(await file.arrayBuffer());
+  setProgress(t('searching'),35);
+  const matches=zip.entries.map(e=>({e,score:rankEntry(e)})).filter(x=>x.score>=0).sort((a,b)=>b.score-a.score);
+  if(!matches.length)throw Error(t('errNoHtml'));
+
+  for(let i=0;i<matches.length;i++){
+    const item=matches[i].e;
+    setProgress(t('parsing'),40+Math.round(i/matches.length*50));
+    try{
+      if((item.flags&1)||item.uncompressedSize>MAX_ENTRY)continue;
+      const raw=await readZipEntry(zip,item);
+      const html=decodeHtml(raw);
+      const found=parseSubscriberInfo(html);
+      if(found)return{found,entries:zip.entries.length,path:item.path};
+    }catch{}
+  }
+  throw Error(t('errNoDateInZip'));
+}
+
+async function readZipEntry(zip,item){
+  const {bytes,view}=zip,off=Number(item.localOffset);
+  if(!Number.isSafeInteger(off)||off<0||off+30>bytes.length||view.getUint32(off,true)!==0x04034b50)throw Error('文件头无效');
+  const nameLen=view.getUint16(off+26,true),extraLen=view.getUint16(off+28,true),start=off+30+nameLen+extraLen,end=start+item.compressedSize;
+  const compressed=bytes.slice(start,end);
+  let output;
+  if(item.method===0)output=compressed;
+  else if(item.method===8){
+    const reader=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    const chunks=[];let total=0;
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      total+=value.length;
+      if(total>MAX_ENTRY){await reader.cancel();throw Error('文件过大')}
+      chunks.push(value);
+    }
+    output=new Uint8Array(total);let pos=0;
+    for(const c of chunks){output.set(c,pos);pos+=c.length}
+  }else throw Error('不支持的压缩方式');
+  if(output.length!==item.uncompressedSize||crc32(output)!==item.crc)throw Error('校验失败');
+  return output;
+}
+
+function crc32(bytes){
+  let c=-1;
+  for(let i=0;i<bytes.length;i++){
+    c^=bytes[i];
+    for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);
+  }
+  return(c^-1)>>>0;
+}
+
+function decodeHtml(bytes){
+  if(bytes.length>=3&&bytes[0]===0xef&&bytes[1]===0xbb&&bytes[2]===0xbf)bytes=bytes.slice(3);
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{
+    try{return new TextDecoder('gb18030').decode(bytes)}catch{return new TextDecoder('windows-1252').decode(bytes)}
+  }
+}
+
+/* 全球 249 个 ISO 3166-1 国家/地区全称、别名及中日文名映射表 */
+const ISO_COUNTRIES_RAW={
+  AD:['andorra','安道尔'],
+  AE:['united arab emirates','uae','阿联酋','阿拉伯联合酋长国'],
+  AF:['afghanistan','阿富汗'],
+  AG:['antigua and barbuda','antigua & barbuda','安提瓜和巴布达'],
+  AI:['anguilla','安圭拉'],
+  AL:['albania','阿尔巴尼亚'],
+  AM:['armenia','亚美尼亚'],
+  AO:['angola','安哥拉'],
+  AQ:['antarctica','南极洲'],
+  AR:['argentina','阿根廷'],
+  AS:['american samoa','美属萨摩亚'],
+  AT:['austria','奥地利','オーストリア'],
+  AU:['australia','澳大利亚','澳洲','オーストラリア'],
+  AW:['aruba','阿鲁巴'],
+  AX:['aland islands','åland islands','奥兰群岛'],
+  AZ:['azerbaijan','阿塞拜疆'],
+  BA:['bosnia and herzegovina','bosnia & herzegovina','波黑','波斯尼亚和黑塞哥维那'],
+  BB:['barbados','巴巴多斯'],
+  BD:['bangladesh','孟加拉国'],
+  BE:['belgium','比利时','ベルギー'],
+  BF:['burkina faso','布基纳法索'],
+  BG:['bulgaria','保加利亚'],
+  BH:['bahrain','巴林'],
+  BI:['burundi','布隆迪'],
+  BJ:['benin','贝宁'],
+  BL:['saint barthelemy','saint barthélemy','圣巴泰勒米'],
+  BM:['bermuda','百慕大'],
+  BN:['brunei','brunei darussalam','文莱'],
+  BO:['bolivia','plurinational state of bolivia','玻利维亚'],
+  BQ:['bonaire, sint eustatius and saba','caribbean netherlands','荷兰加勒比区'],
+  BR:['brazil','巴西','ブラジル'],
+  BS:['bahamas','the bahamas','巴哈马'],
+  BT:['bhutan','不丹'],
+  BV:['bouvet island','布韦岛'],
+  BW:['botswana','博茨瓦纳'],
+  BY:['belarus','白俄罗斯'],
+  BZ:['belize','伯利兹'],
+  CA:['canada','加拿大','カナダ'],
+  CC:['cocos (keeling) islands','cocos islands','科科斯群岛'],
+  CD:['democratic republic of the congo','congo, democratic republic of the','dr congo','drc','刚果（金）','刚果民主共和国'],
+  CF:['central african republic','中非','中非共和国'],
+  CG:['congo','republic of the congo','congo-brazzaville','刚果（布）','刚果共和国'],
+  CH:['switzerland','瑞士','スイス'],
+  CI:["cote d'ivoire","côte d'ivoire",'ivory coast','科特迪瓦'],
+  CK:['cook islands','库克群岛'],
+  CL:['chile','智利','チリ'],
+  CM:['cameroon','喀麦隆'],
+  CN:['china','prc',"people's republic of china",'中国','中华人民共和国'],
+  CO:['colombia','哥伦比亚'],
+  CR:['costa rica','哥斯达黎加'],
+  CU:['cuba','古巴'],
+  CV:['cabo verde','cape verde','佛得角'],
+  CW:['curacao','curaçao','库拉索'],
+  CX:['christmas island','圣诞岛'],
+  CY:['cyprus','塞浦路斯'],
+  CZ:['czechia','czech republic','捷克'],
+  DE:['germany','德国','ドイツ'],
+  DJ:['djibouti','吉布提'],
+  DK:['denmark','丹麦','デンマーク'],
+  DM:['dominica','多米尼克'],
+  DO:['dominican republic','多米尼加','多米尼加共和国'],
+  DZ:['algeria','阿尔及利亚'],
+  EC:['ecuador','厄瓜多尔'],
+  EE:['estonia','爱沙尼亚'],
+  EG:['egypt','埃及','エジプト'],
+  EH:['western sahara','西撒哈拉'],
+  ER:['eritrea','厄立特里亚'],
+  ES:['spain','西班牙','スペイン'],
+  ET:['ethiopia','埃塞俄比亚'],
+  FI:['finland','芬兰','フィンランド'],
+  FJ:['fiji','斐济'],
+  FK:['falkland islands','falkland islands (malvinas)','福克兰群岛'],
+  FM:['micronesia','federated states of micronesia','密克罗尼西亚'],
+  FO:['faroe islands','法罗群岛'],
+  FR:['france','法国','フランス'],
+  GA:['gabon','加蓬'],
+  GB:['united kingdom','uk','great britain','england','scotland','wales','northern ireland','英国','イギリス'],
+  GD:['grenada','格林纳达'],
+  GE:['georgia','格鲁吉亚'],
+  GF:['french guiana','法属圭亚那'],
+  GG:['guernsey','根西'],
+  GH:['ghana','加纳'],
+  GI:['gibraltar','直布罗陀'],
+  GL:['greenland','格陵兰'],
+  GM:['gambia','the gambia','冈比亚'],
+  GN:['guinea','几内亚'],
+  GP:['guadeloupe','瓜德罗普'],
+  GQ:['equatorial guinea','赤道几内亚'],
+  GR:['greece','希腊','ギリシャ'],
+  GS:['south georgia and the south sandwich islands','南乔治亚和南桑威奇群岛'],
+  GT:['guatemala','危地马拉'],
+  GU:['guam','关岛'],
+  GW:['guinea-bissau','几内亚比绍'],
+  GY:['guyana','圭亚那'],
+  HK:['hong kong','hong kong sar','香港','中国香港'],
+  HM:['heard island and mcdonald islands','赫德岛和麦克唐纳群岛'],
+  HN:['honduras','洪都拉斯'],
+  HR:['croatia','克罗地亚'],
+  HT:['haiti','海地'],
+  HU:['hungary','匈牙利'],
+  ID:['indonesia','印度尼西亚','印尼','インドネシア'],
+  IE:['ireland','爱尔兰','アイルランド'],
+  IL:['israel','以色列','イスラエル'],
+  IM:['isle of man','马恩岛'],
+  IN:['india','印度','インド'],
+  IO:['british indian ocean territory','英属印度洋领地'],
+  IQ:['iraq','伊拉克'],
+  IR:['iran','islamic republic of iran','伊朗'],
+  IS:['iceland','冰岛'],
+  IT:['italy','意大利','イタリア'],
+  JE:['jersey','泽西'],
+  JM:['jamaica','牙买加'],
+  JO:['jordan','约旦'],
+  JP:['japan','日本'],
+  KE:['kenya','肯尼亚'],
+  KG:['kyrgyzstan','吉尔吉斯斯坦'],
+  KH:['cambodia','柬埔寨'],
+  KI:['kiribati','基里巴斯'],
+  KM:['comoros','科摩罗'],
+  KN:['saint kitts and nevis','st. kitts and nevis','圣基茨和尼维斯'],
+  KP:['north korea',"democratic people's republic of korea",'dprk','朝鲜','北朝鮮'],
+  KR:['south korea','korea','republic of korea','韩国','大韩民国','韓国'],
+  KW:['kuwait','科威特'],
+  KY:['cayman islands','开曼群岛'],
+  KZ:['kazakhstan','哈萨克斯坦'],
+  LA:['laos',"lao people's democratic republic",'老挝'],
+  LB:['lebanon','黎巴嫩'],
+  LC:['saint lucia','st. lucia','圣卢西亚'],
+  LI:['liechtenstein','列支敦士登'],
+  LK:['sri lanka','斯里兰卡'],
+  LR:['liberia','利比里亚'],
+  LS:['lesotho','莱索托'],
+  LT:['lithuania','立陶宛'],
+  LU:['luxembourg','卢森堡'],
+  LV:['latvia','拉脱维亚'],
+  LY:['libya','利比亚'],
+  MA:['morocco','摩洛哥'],
+  MC:['monaco','摩纳哥'],
+  MD:['moldova','republic of moldova','摩尔多瓦'],
+  ME:['montenegro','黑山'],
+  MF:['saint martin','saint martin (french part)','法属圣马丁'],
+  MG:['madagascar','马达加斯加'],
+  MH:['marshall islands','马绍尔群岛'],
+  MK:['north macedonia','macedonia','北马其顿'],
+  ML:['mali','马里'],
+  MM:['myanmar','burma','缅甸'],
+  MN:['mongolia','蒙古'],
+  MO:['macao','macau','macao sar','澳门','中国澳门'],
+  MP:['northern mariana islands','北马里亚纳群岛'],
+  MQ:['martinique','马提尼克'],
+  MR:['mauritania','毛里塔尼亚'],
+  MS:['montserrat','蒙特塞拉特'],
+  MT:['malta','马耳他'],
+  MU:['mauritius','毛里求斯'],
+  MV:['maldives','马尔代夫'],
+  MW:['malawi','马拉维'],
+  MX:['mexico','墨西哥','メキシコ'],
+  MY:['malaysia','马来西亚','マレーシア'],
+  MZ:['mozambique','莫桑比克'],
+  NA:['namibia','纳米比亚'],
+  NC:['new caledonia','新喀里多尼亚'],
+  NE:['niger','尼日尔'],
+  NF:['norfolk island','诺福克岛'],
+  NG:['nigeria','尼日利亚'],
+  NI:['nicaragua','尼加拉瓜'],
+  NL:['netherlands','the netherlands','holland','荷兰','オランダ'],
+  NO:['norway','挪威','ノルウェー'],
+  NP:['nepal','尼泊尔'],
+  NR:['nauru','瑙鲁'],
+  NU:['niue','纽埃'],
+  NZ:['new zealand','新西兰','ニュージーランド'],
+  OM:['oman','阿曼'],
+  PA:['panama','巴拿马'],
+  PE:['peru','秘鲁'],
+  PF:['french polynesia','法属波利尼西亚'],
+  PG:['papua new guinea','巴布亚新几内亚'],
+  PH:['philippines','the philippines','菲律宾','フィリピン'],
+  PK:['pakistan','巴基斯坦'],
+  PL:['poland','波兰','ポーランド'],
+  PM:['saint pierre and miquelon','圣皮埃尔和密克隆'],
+  PN:['pitcairn','pitcairn islands','皮特凯恩群岛'],
+  PR:['puerto rico','波多黎各'],
+  PS:['palestine','state of palestine','palestinian territory','巴勒斯坦'],
+  PT:['portugal','葡萄牙','ポルトガル'],
+  PW:['palau','帕劳'],
+  PY:['paraguay','巴拉圭'],
+  QA:['qatar','卡塔尔'],
+  RE:['reunion','réunion','留尼汪'],
+  RO:['romania','罗马尼亚'],
+  RS:['serbia','塞尔维亚'],
+  RU:['russia','russian federation','俄罗斯','ロシア'],
+  RW:['rwanda','卢旺达'],
+  SA:['saudi arabia','沙特阿拉伯','沙特'],
+  SB:['solomon islands','所罗门群岛'],
+  SC:['seychelles','塞舌尔'],
+  SD:['sudan','苏丹'],
+  SE:['sweden','瑞典','スウェーデン'],
+  SG:['singapore','新加坡','シンガポール'],
+  SH:['saint helena','saint helena, ascension and tristan da cunha','圣赫勒拿'],
+  SI:['slovenia','斯洛文尼亚'],
+  SJ:['svalbard and jan mayen','斯瓦尔巴和扬马延'],
+  SK:['slovakia','斯洛伐克'],
+  SL:['sierra leone','塞拉利昂'],
+  SM:['san marino','圣马力诺'],
+  SN:['senegal','塞内加尔'],
+  SO:['somalia','索马里'],
+  SR:['suriname','苏里南'],
+  SS:['south sudan','南苏丹'],
+  ST:['sao tome and principe','são tomé and príncipe','圣多美和普林西比'],
+  SV:['el salvador','萨尔瓦多'],
+  SX:['sint maarten','sint maarten (dutch part)','荷属圣马丁'],
+  SY:['syria','syrian arab republic','叙利亚'],
+  SZ:['eswatini','swaziland','斯威士兰'],
+  TC:['turks and caicos islands','特克斯和凯科斯群岛'],
+  TD:['chad','乍得'],
+  TF:['french southern territories','法属南部领地'],
+  TG:['togo','多哥'],
+  TH:['thailand','泰国','タイ'],
+  TJ:['tajikistan','塔吉克斯坦'],
+  TK:['tokelau','托克劳'],
+  TL:['timor-leste','east timor','东帝汶'],
+  TM:['turkmenistan','土库曼斯坦'],
+  TN:['tunisia','突尼斯'],
+  TO:['tonga','汤加'],
+  TR:['turkey','türkiye','土耳其','トルコ'],
+  TT:['trinidad and tobago','特立尼达和多巴哥'],
+  TV:['tuvalu','图瓦卢'],
+  TW:['taiwan','taiwan, province of china','台湾','中国台湾'],
+  TZ:['tanzania','united republic of tanzania','坦桑尼亚'],
+  UA:['ukraine','乌克兰','ウクライナ'],
+  UG:['uganda','乌干达'],
+  UM:['united states minor outlying islands','美国本土外小岛屿'],
+  US:['united states','united states of america','usa','u.s.','u.s.a.','美国','アメリカ','米国'],
+  UY:['uruguay','乌拉圭'],
+  UZ:['uzbekistan','乌兹别克斯坦'],
+  VA:['holy see','vatican city','vatican','梵蒂冈'],
+  VC:['saint vincent and the grenadines','圣文森特和格林纳丁斯'],
+  VE:['venezuela','bolivarian republic of venezuela','委内瑞拉'],
+  VG:['british virgin islands','virgin islands, british','英属维尔京群岛'],
+  VI:['u.s. virgin islands','us virgin islands','virgin islands, u.s.','美属维尔京群岛'],
+  VN:['vietnam','viet nam','越南','ベトナム'],
+  VU:['vanuatu','瓦努阿图'],
+  WF:['wallis and futuna','瓦利斯和富图纳'],
+  WS:['samoa','萨摩亚'],
+  YE:['yemen','也门'],
+  YT:['mayotte','马约特'],
+  ZA:['south africa','南非'],
+  ZM:['zambia','赞比亚'],
+  ZW:['zimbabwe','津巴布韦']
+};
+
+const COUNTRY_TO_ISO=(()=>{
+  const map=Object.create(null);
+  for(const [iso,names] of Object.entries(ISO_COUNTRIES_RAW)){
+    map[iso.toLowerCase()]=iso;
+    for(const name of names)map[name]=iso;
+  }
+  return map;
+})();
+
+function isoToFlag(iso){
+  if(!/^[A-Z]{2}$/.test(iso))return '';
+  const base=0x1F1E6-65;
+  return String.fromCodePoint(base+iso.charCodeAt(0),base+iso.charCodeAt(1));
+}
+
+function getCountryFlag(country){
+  const raw=String(country||'').trim();
+  if(!raw)return '';
+  const key=raw.toLowerCase().replace(/\s+/g,' ');
+  if(COUNTRY_TO_ISO[key])return isoToFlag(COUNTRY_TO_ISO[key]);
+  const stripped=key.replace(/^the\s+/,'').replace(/\s*\([^)]*\)\s*/g,' ').replace(/\s+/g,' ').trim();
+  if(COUNTRY_TO_ISO[stripped])return isoToFlag(COUNTRY_TO_ISO[stripped]);
+  if(/^[A-Za-z]{2}$/.test(raw))return isoToFlag(raw.toUpperCase());
+  return '';
+}
+
+/* 严格字段提取与校验 */
+const NEXT_FIELD_BOUNDARY=/(Created\s*(?:on|at)|Creation\s*date|Account\s*created|Registration\s*date|Last\s*Updated|Updated\s*(?:on|at)|Modified\s*(?:on|at)|Terms\s*of\s*Service|IP\s*Address|Country|Region|Recovery|Email|Phone|SMS|Language|Display\s*Name|Full\s*Name|User\s*ID|Gaia\s*ID|创建时间|创建于|创建日期|账号创建时间|注册时间|最后更新|上次更新|更新时间|服务条款|IP\s*地址|国家|地区|辅助邮箱|辅助手机|恢复|语言|显示名称|姓名|作成日時|最終更新|更新日時|国|地域)\b/i;
+
+function cutAtNextField(s){
+  return String(s||'').replace(/\u00a0/g,' ').split(/[\r\n]+/)[0].replace(new RegExp(NEXT_FIELD_BOUNDARY.source+'.*$','i'),'').trim();
+}
+
+function isValidIp(s){
+  const v=s.trim();
+  const v4=v.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if(v4)return v4.slice(1).every(n=>+n>=0&&+n<=255);
+  if(/^[0-9a-fA-F:]{3,39}$/.test(v)&&v.includes(':')){
+    const parts=v.split(':');
+    return parts.length>=3&&parts.length<=8&&parts.every(p=>p===''||/^[0-9a-fA-F]{1,4}$/.test(p));
+  }
+  return false;
+}
+
+function maskEmail(s){
+  const v=s.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v))return '';
+  if(/google\.com$/i.test(v)&&/noreply|support|takeout/i.test(v))return '';
+  if(v.includes('*'))return v;
+  const [user,domain]=v.split('@');
+  const maskedUser=user.length<=2?user[0]+'*':user.slice(0,2)+'***';
+  return maskedUser+'@'+domain;
+}
+
+function maskPhone(s){
+  const v=s.replace(/\s+/g,' ').trim();
+  if(!/^[+\d()\-\s*•·]{6,24}$/.test(v))return '';
+  const digits=v.replace(/\D/g,'');
+  if(digits.length<4&&!v.includes('*'))return '';
+  if(v.includes('*')||v.includes('•'))return v;
+  return v.slice(0,Math.min(4,v.length))+'****'+v.slice(-2);
+}
+
+function sanitizeCountry(s){
+  const v=cutAtNextField(s).replace(/^[:：\-\s]+|[:：\-\s]+$/g,'');
+  if(!v||v.length<2||v.length>60)return '';
+  if(/^(last\s*updated|updated|none|null|n\/a|unknown|未设置|未知|なし|不明)$/i.test(v))return '';
+  if(/^\d+$/.test(v)||/\d{4}[-/.]\d{1,2}/.test(v)||isValidIp(v)||v.includes('@'))return '';
+  if(!/^[\p{L}\s.,'()-]+$/u.test(v))return '';
+  return v;
+}
+
+function collectCandidateLines(doc,rawText){
+  const lines=[];
+  for(const el of doc.querySelectorAll('li,tr,p,div,dd,dt,td,span')){
+    if(el.querySelector('li,tr,p,div'))continue;
+    const txt=(el.textContent||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
+    if(txt&&txt.length<240)lines.push(txt);
+  }
+  for(const raw of rawText.split(/[\r\n]+/)){
+    const txt=raw.replace(/\s+/g,' ').trim();
+    if(txt&&txt.length<240)lines.push(txt);
+  }
+  return lines;
+}
+
+function extractFieldFromLines(lines,labelCore,validator){
+  const re=new RegExp('(?:^|\\b)'+labelCore+'\\s*[:：]\\s*(.{1,80})','i');
+  for(const line of lines){
+    const m=line.match(re);
+    if(m){
+      const val=validator(cutAtNextField(m[1]));
+      if(val)return val;
+    }
+  }
+  return '';
+}
+
+function parseSubscriberInfo(html){
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const text=(doc.body?.innerText||doc.body?.textContent||html).replace(/\u00a0/g,' ');
+
+  const createdLabel=/^(created\s*(?:on|at)|creation\s*date|account\s*created|registration\s*date|创建时间|创建于|创建日期|账号创建时间|注册时间|作成日時)\s*[:：]?$/i;
+  let foundDate=null;
+
+  for(const n of doc.querySelectorAll('body *')){
+    if(n.children.length===0&&createdLabel.test((n.textContent||'').trim())){
+      const next=n.nextElementSibling;
+      if(next&&next.textContent.trim()){
+        const raw=cutAtNextField(next.textContent);
+        const d=tryDate(raw);
+        if(d){foundDate={date:d,original:raw};break}
+      }
+      const parent=n.parentElement?.textContent||'';
+      const m=parent.match(/(?:Created\s*(?:on|at)|Creation\s*date|Account\s*created|Registration\s*date|创建时间|创建于|创建日期|账号创建时间|注册时间|作成日時)\s*[:：]?\s*([^\n\r]{4,60})/i);
+      if(m){
+        const raw=cutAtNextField(m[1]);
+        const d=tryDate(raw);
+        if(d){foundDate={date:d,original:raw};break}
+      }
+    }
+  }
+
+  if(!foundDate){
+    const re=/(?:Created\s*(?:on|at)|Creation\s*date|Account\s*created|Registration\s*date|创建时间|创建于|创建日期|账号创建时间|注册时间|作成日時)\s*[:：]?\s*([^\n\r<]{4,60})/gi;
+    let m;
+    while((m=re.exec(text))){
+      const candidate=cutAtNextField(m[1]);
+      const d=tryDate(candidate);
+      if(d){foundDate={date:d,original:candidate};break}
+    }
+  }
+
+  if(!foundDate)return null;
+
+  const lines=collectCandidateLines(doc,text);
+  const extras={};
+
+  const cleanCountry=extractFieldFromLines(
+    lines,
+    '(?:Country(?:\\s*\\/\\s*Region|\\s*of\\s*registration)?|Registration\\s*country|国家\\s*[\\/／]\\s*地区|注册国家(?:\\/地区)?|国家|地区|国\\s*[\\/／]\\s*地域|登録国)',
+    sanitizeCountry
+  );
+  if(cleanCountry){
+    extras.country=cleanCountry;
+    const flag=getCountryFlag(cleanCountry);
+    if(flag)extras.flag=flag;
+  }
+
+  const cleanIp=extractFieldFromLines(
+    lines,
+    '(?:Terms\\s*of\\s*Service\\s*IP(?:\\s*Address)?|Registration\\s*IP(?:\\s*Address)?|Signup\\s*IP|IP\\s*Address|服务条款\\s*IP(?:\\s*地址)?|注册\\s*IP(?:\\s*地址)?|IP\\s*地址|利用規約\\s*IP)',
+    v=>{
+      const tok=v.split(/\s+/)[0]||'';
+      return isValidIp(tok)?tok:'';
+    }
+  );
+  if(cleanIp)extras.ip=cleanIp;
+
+  const cleanEmail=extractFieldFromLines(
+    lines,
+    '(?:Recovery\\s*email(?:\\s*address)?|Alternate\\s*email|Secondary\\s*email|Email(?:\\s*address)?|辅助邮箱|备用邮箱|绑定邮箱|电子邮件|再設定用メールアドレス)',
+    maskEmail
+  );
+  if(cleanEmail)extras.email=cleanEmail;
+
+  const cleanPhone=extractFieldFromLines(
+    lines,
+    '(?:Recovery\\s*(?:SMS|phone)(?:\\s*number)?|Phone(?:\\s*number)?|Mobile(?:\\s*number)?|SMS|辅助手机(?:号码)?|备用手机|绑定手机|手机号码|电话号码|電話番号)',
+    maskPhone
+  );
+  if(cleanPhone)extras.phone=cleanPhone;
+
+  return{date:foundDate.date,original:foundDate.original,extras};
+}
+
+function tryDate(s){
+  const d=parseDate(s);
+  if(!d||isNaN(d.getTime())||d.getFullYear()<1995||d.getTime()>Date.now()+86400000)return null;
+  return d;
+}
+
+function parseDate(s){
+  let t=s.trim()
+    .replace(/\s*(?:UTC|GMT|Z|[+-]\d{2}:?\d{2})\s*$/i,'')
+    .replace(/(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{4})/i,'$2 $1, $3')
+    .replace(/(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日?/,'$1-$2-$3');
+
+  const isPM=/下午|晚上|午後|PM/i.test(t),isAM=/上午|凌晨|午前|AM/i.test(t);
+  t=t.replace(/上午|下午|凌晨|晚上|午前|午後|AM|PM/gi,' ').trim();
+
+  const m=t.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if(m){
+    const tm=t.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    let hh=tm?+tm[1]:0;
+    if(isPM&&hh<12)hh+=12;
+    if(isAM&&hh===12)hh=0;
+    return new Date(+m[1],+m[2]-1,+m[3],hh,tm?+tm[2]:0,tm&&tm[3]?+tm[3]:0);
+  }
+  const d=new Date(t);
+  return isNaN(d)?null:d;
+}
+
+function formatDate(d){
+  const locale=currentLang==='en'?'en-US':currentLang==='ja'?'ja-JP':'zh-CN';
+  return new Intl.DateTimeFormat(locale,{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(d);
+}
+function ageParts(d,n){
+  let y=n.getFullYear()-d.getFullYear(),m=n.getMonth()-d.getMonth(),day=n.getDate()-d.getDate();
+  if(day<0){m--;day+=new Date(n.getFullYear(),n.getMonth(),0).getDate()}
+  if(m<0){y--;m+=12}
+  return{y,m,d:day};
+}
+
+function cancelCountUps(){
+  while(countRafs.length)cancelAnimationFrame(countRafs.pop());
+}
+function animateNumber(duration,onTick){
+  const start=performance.now();
+  function step(now){
+    const raw=Math.min(1,(now-start)/duration);
+    const ease=1-Math.pow(1-raw,3);
+    onTick(ease,raw===1);
+    if(raw<1)countRafs.push(requestAnimationFrame(step));
+  }
+  countRafs.push(requestAnimationFrame(step));
+}
+
+function renderExtraChips(extras){
+  const box=$('extraChips');
+  box.innerHTML='';
+  const items=[];
+  if(extras.country)items.push({k:t('chipCountry'),v:extras.country,flag:extras.flag||getCountryFlag(extras.country)});
+  if(extras.ip)items.push({k:t('chipIp'),v:extras.ip,flag:''});
+  if(extras.email)items.push({k:t('chipEmail'),v:extras.email,flag:''});
+  if(extras.phone)items.push({k:t('chipPhone'),v:extras.phone,flag:''});
+
+  if(!items.length){
+    box.classList.remove('show');
+    return;
+  }
+  for(const item of items){
+    const chip=document.createElement('span');
+    chip.className='chip';
+    const kEl=document.createElement('span');
+    kEl.className='chip-k';
+    kEl.textContent=item.k;
+    chip.appendChild(kEl);
+
+    if(item.flag){
+      const fEl=document.createElement('span');
+      fEl.className='chip-flag';
+      fEl.textContent=item.flag;
+      chip.appendChild(fEl);
+    }
+
+    const vEl=document.createElement('span');
+    vEl.className='chip-v';
+    vEl.textContent=item.v;
+    chip.appendChild(vEl);
+    box.appendChild(chip);
+  }
+  box.classList.add('show');
+}
+
+function renderReport(animate=true){
+  cancelCountUps();
+  const d=new Date(record.createdAt),now=new Date(),a=ageParts(d,now),days=Math.max(0,Math.floor((now-d)/86400000));
+  let next=new Date(now.getFullYear(),d.getMonth(),d.getDate());
+  if(next<new Date(now.getFullYear(),now.getMonth(),now.getDate()))next.setFullYear(now.getFullYear()+1);
+  const left=Math.max(0,Math.ceil((new Date(next.getFullYear(),next.getMonth(),next.getDate())-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/86400000));
+
+  $('date').textContent=record.display;
+  $('raw').textContent=t('rawPrefix')+record.original;
+  renderExtraChips(record.extras||{});
+
+  const rep=$('report');
+  if(!animate){
+    $('age').textContent=t('ageFmt')(a.y,a.m,a.d);
+    $('days').textContent=t('daysUnit')(days);
+    $('anniversary').textContent=left===0?t('today'):t('daysLater')(left);
+    return;
+  }
+
+  rep.querySelectorAll('.reveal').forEach(el=>el.classList.remove('in-view'));
+  rep.classList.add('show');
+
+  requestAnimationFrame(()=>{
+    requestAnimationFrame(()=>{
+      rep.classList.add('visible');
+      observeReveals(rep);
+      syncScrollLinked();
+    });
+  });
+
+  animateNumber(780,(p,done)=>{
+    const cy=done?a.y:Math.round(a.y*p);
+    const cm=done?a.m:Math.round(a.m*p);
+    const cd=done?a.d:Math.round(a.d*p);
+    $('age').textContent=t('ageFmt')(cy,cm,cd);
+  });
+
+  animateNumber(900,(p,done)=>{
+    const val=done?days:Math.round(days*p);
+    $('days').textContent=t('daysUnit')(val);
+  });
+
+  if(left===0){
+    $('anniversary').textContent=t('today');
+  }else{
+    animateNumber(780,(p,done)=>{
+      const val=done?left:Math.round(left*p);
+      $('anniversary').textContent=t('daysLater')(val);
+    });
+  }
+
+  rep.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function reportText(){
+  const d=new Date(record.createdAt),a=ageParts(d,new Date()),days=Math.floor((Date.now()-d)/86400000);
+  const ex=record.extras||{};
+  const extraLines=[];
+  if(ex.country){
+    const fl=ex.flag||getCountryFlag(ex.country);
+    extraLines.push(`${t('chipCountry')}：${fl?fl+' ':''}${ex.country}`);
+  }
+  if(ex.ip)extraLines.push(`${t('chipIp')}：${ex.ip}`);
+  if(ex.email)extraLines.push(`${t('chipEmail')}：${ex.email}`);
+  if(ex.phone)extraLines.push(`${t('chipPhone')}：${ex.phone}`);
+  return [
+    `${t('createdLabel')}：${record.display}`,
+    `${t('ageLabel')}：${t('ageFmt')(a.y,a.m,a.d)}（${t('daysUnit')(days)}）`,
+    ...extraLines,
+    `${t('rawPrefix')}${record.original}`
+  ].join('\n');
+}
+function download(name,content,type){
+  const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+function esc(s){
+  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function htmlReport(){
+  const d=new Date(record.createdAt),a=ageParts(d,new Date()),days=Math.floor((Date.now()-d)/86400000);
+  const ex=record.extras||{};
+  const chips=[];
+  if(ex.country){
+    const fl=ex.flag||getCountryFlag(ex.country);
+    chips.push(`<span class="chip">${esc(t('chipCountry'))}: <b>${esc((fl?fl+' ':'')+ex.country)}</b></span>`);
+  }
+  if(ex.ip)chips.push(`<span class="chip">${esc(t('chipIp'))}: <b>${esc(ex.ip)}</b></span>`);
+  if(ex.email)chips.push(`<span class="chip">${esc(t('chipEmail'))}: <b>${esc(ex.email)}</b></span>`);
+  if(ex.phone)chips.push(`<span class="chip">${esc(t('chipPhone'))}: <b>${esc(ex.phone)}</b></span>`);
+  const chipsHtml=chips.length?`<div class="chips">${chips.join('')}</div>`:'';
+
+  return `<!doctype html><html lang="${esc(currentLang)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Google Account Report</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f5f5f7;color:#1d1d1f;margin:0;padding:32px 16px}.wrap{max-width:600px;margin:auto}.card{background:#fff;border:1px solid #e7e7eb;border-radius:16px;padding:20px;margin:12px 0}.muted{color:#86868b;font-size:12px}.date{font-size:28px;font-weight:700;margin:8px 0}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid #efefef}.chip{background:#f5f5f7;border:1px solid #e7e7eb;border-radius:7px;padding:4px 9px;font-size:12px;color:#6e6e73}.chip b{color:#1d1d1f}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cell{background:#fff;border:1px solid #e7e7eb;padding:14px;border-radius:12px}.value{font-size:17px;font-weight:650;margin-top:6px}@media(max-width:520px){.grid{grid-template-columns:1fr}}</style><main class="wrap"><h2>Google Account Inspector</h2><section class="card"><div class="muted">${esc(t('createdLabel'))}</div><div class="date">${esc(record.display)}</div><div class="muted">${esc(t('rawPrefix')+record.original)}</div>${chipsHtml}</section><div class="grid"><div class="cell"><div class="muted">${esc(t('ageLabel'))}</div><div class="value">${esc(t('ageFmt')(a.y,a.m,a.d))}</div></div><div class="cell"><div class="muted">${esc(t('daysLabel'))}</div><div class="value">${esc(t('daysUnit')(days))}</div></div><div class="cell"><div class="muted">${esc(t('anniLabel'))}</div><div class="value">${esc($('anniversary').textContent)}</div></div></div></main></html>`;
+}
+$('downloadReport').onclick=()=>record&&download('Google-Account-Report.html',htmlReport(),'text/html;charset=utf-8');
+$('print').onclick=()=>record&&window.print();
+$('copy').onclick=async()=>{if(!record)return;try{await navigator.clipboard.writeText(reportText());$('copy').textContent=t('copied');setTimeout(()=>$('copy').textContent=t('copy'),1400)}catch{showError(t('errCopy'))}};
+$('json').onclick=()=>{if(record)download('Google-Account-Report.json',JSON.stringify({...record,age:ageParts(new Date(record.createdAt),new Date()),totalDays:Math.floor((Date.now()-new Date(record.createdAt))/86400000)},null,2),'application/json;charset=utf-8')};
+$('reset').onclick=()=>{
+  cancelCountUps();
+  record=null;
+  importInfo={mode:'HTML',entries:1,path:''};
+  $('extraChips').innerHTML='';
+  $('extraChips').classList.remove('show');
+  hideReport();
+  clearError();
+  hideProgress();
+  $('anyFile').value='';
+  setTimeout(syncScrollLinked,340);
+};
+</script>
+</body>
+</html>
